@@ -1,0 +1,647 @@
+{% extends "base.html" %}
+
+{% block title %}Market Data - Fyers Trading{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card bg-gradient-warning text-dark">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-md-8">
+                            <h2 class="mb-2">
+                                <i class="fas fa-chart-bar me-2"></i>
+                                Market Data & Analysis
+                            </h2>
+                            <p class="mb-0 opacity-75">Real-time quotes, charts, and market depth</p>
+                        </div>
+                        <div class="col-md-4 text-end">
+                            <div class="btn-group">
+                                <button class="btn btn-dark btn-sm" onclick="toggleLiveUpdates()" id="liveUpdateBtn">
+                                    <i class="fas fa-play me-1"></i>Live Updates
+                                </button>
+                                <button class="btn btn-outline-dark btn-sm" onclick="refreshAll()">
+                                    <i class="fas fa-sync-alt"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Left Panel: Quote Search & Watchlist -->
+        <div class="col-lg-4 mb-4">
+            <!-- Quote Search -->
+            <div class="card shadow-sm mb-3">
+                <div class="card-header bg-white border-bottom">
+                    <h5 class="mb-0">
+                        <i class="fas fa-search me-2 text-primary"></i>
+                        Symbol Search
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="input-group mb-3">
+                        <input type="text" class="form-control" id="symbolInput" 
+                               placeholder="Enter symbol (e.g., NSE:SBIN-EQ)" onkeypress="handleEnter(event)">
+                        <button class="btn btn-primary" onclick="searchSymbol()">
+                            <i class="fas fa-search"></i>
+                        </button>
+                    </div>
+                    
+                    <!-- Quick Symbols -->
+                    <div class="mb-3">
+                        <h6 class="small text-muted mb-2">Quick Access:</h6>
+                        <div class="d-flex flex-wrap gap-1">
+                            <button class="btn btn-outline-secondary btn-sm" onclick="loadSymbol('NSE:NIFTY50-INDEX')">NIFTY</button>
+                            <button class="btn btn-outline-secondary btn-sm" onclick="loadSymbol('NSE:BANKNIFTY-INDEX')">BANK NIFTY</button>
+                            <button class="btn btn-outline-secondary btn-sm" onclick="loadSymbol('NSE:RELIANCE-EQ')">RELIANCE</button>
+                            <button class="btn btn-outline-secondary btn-sm" onclick="loadSymbol('NSE:TCS-EQ')">TCS</button>
+                            <button class="btn btn-outline-secondary btn-sm" onclick="loadSymbol('NSE:HDFC-EQ')">HDFC</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Current Quote Display -->
+            <div class="card shadow-sm mb-3" id="quoteCard" style="display: none;">
+                <div class="card-header bg-white border-bottom">
+                    <h6 class="mb-0">
+                        <i class="fas fa-chart-line me-2 text-success"></i>
+                        Live Quote
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div id="quoteDisplay">
+                        <!-- Quote data will be populated here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Market Indices -->
+            <div class="card shadow-sm">
+                <div class="card-header bg-white border-bottom">
+                    <h6 class="mb-0">
+                        <i class="fas fa-chart-area me-2 text-info"></i>
+                        Market Indices
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div id="indicesData">
+                        <!-- Default indices -->
+                        <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                            <div>
+                                <div class="fw-bold">NIFTY 50</div>
+                                <small class="text-muted">NSE:NIFTY50-INDEX</small>
+                            </div>
+                            <div class="text-end">
+                                <div class="fw-bold">19,750.25</div>
+                                <small class="text-success">+125.30 (0.64%)</small>
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                            <div>
+                                <div class="fw-bold">BANK NIFTY</div>
+                                <small class="text-muted">NSE:BANKNIFTY-INDEX</small>
+                            </div>
+                            <div class="text-end">
+                                <div class="fw-bold">45,210.80</div>
+                                <small class="text-danger">-89.45 (-0.20%)</small>
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex justify-content-between align-items-center py-2">
+                            <div>
+                                <div class="fw-bold">SENSEX</div>
+                                <small class="text-muted">BSE:SENSEX-INDEX</small>
+                            </div>
+                            <div class="text-end">
+                                <div class="fw-bold">66,598.91</div>
+                                <small class="text-success">+312.45 (0.47%)</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Center Panel: Chart -->
+        <div class="col-lg-5 mb-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white border-bottom">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="fas fa-chart-candlestick me-2 text-warning"></i>
+                            Price Chart
+                        </h5>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-secondary active" onclick="changeTimeframe('1D')">1D</button>
+                            <button class="btn btn-outline-secondary" onclick="changeTimeframe('5D')">5D</button>
+                            <button class="btn btn-outline-secondary" onclick="changeTimeframe('1M')">1M</button>
+                            <button class="btn btn-outline-secondary" onclick="changeTimeframe('3M')">3M</button>
+                            <button class="btn btn-outline-secondary" onclick="changeTimeframe('1Y')">1Y</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div id="chartContainer" style="height: 400px;">
+                        <canvas id="priceChart"></canvas>
+                    </div>
+                    <div class="text-center text-muted py-4" id="chartPlaceholder">
+                        <i class="fas fa-chart-line fa-3x mb-3 opacity-25"></i>
+                        <p class="mb-0">Select a symbol to view chart</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Panel: Market Depth & Analysis -->
+        <div class="col-lg-3 mb-4">
+            <!-- Market Depth -->
+            <div class="card shadow-sm mb-3">
+                <div class="card-header bg-white border-bottom">
+                    <h6 class="mb-0">
+                        <i class="fas fa-layer-group me-2 text-danger"></i>
+                        Market Depth
+                    </h6>
+                </div>
+                <div class="card-body p-0">
+                    <div id="marketDepth">
+                        <div class="text-center text-muted py-3">
+                            <i class="fas fa-chart-bar fa-2x mb-2 opacity-25"></i>
+                            <p class="mb-0 small">Select symbol for depth</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Symbol Info -->
+            <div class="card shadow-sm mb-3" id="symbolInfoCard" style="display: none;">
+                <div class="card-header bg-white border-bottom">
+                    <h6 class="mb-0">
+                        <i class="fas fa-info-circle me-2 text-primary"></i>
+                        Symbol Information
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div id="symbolInfo">
+                        <!-- Symbol details will be populated here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Historical Data Options -->
+            <div class="card shadow-sm">
+                <div class="card-header bg-white border-bottom">
+                    <h6 class="mb-0">
+                        <i class="fas fa-download me-2 text-success"></i>
+                        Export Data
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="mb-2">
+                        <label class="form-label small">Date Range:</label>
+                        <select class="form-select form-select-sm" id="dateRange">
+                            <option value="1">Last 1 Day</option>
+                            <option value="7">Last 7 Days</option>
+                            <option value="30">Last 30 Days</option>
+                            <option value="90">Last 3 Months</option>
+                            <option value="365">Last 1 Year</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label small">Resolution:</label>
+                        <select class="form-select form-select-sm" id="resolution">
+                            <option value="1">1 Minute</option>
+                            <option value="5">5 Minutes</option>
+                            <option value="15">15 Minutes</option>
+                            <option value="30">30 Minutes</option>
+                            <option value="60">1 Hour</option>
+                            <option value="D">Daily</option>
+                        </select>
+                    </div>
+                    
+                    <div class="d-grid">
+                        <button class="btn btn-success btn-sm" onclick="exportHistoricalData()">
+                            <i class="fas fa-download me-1"></i>Export CSV
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.bg-gradient-warning {
+    background: linear-gradient(135deg, #ffc107 0%, #ff8c00 100%);
+}
+
+.card {
+    border-radius: 12px;
+}
+
+#priceChart {
+    max-height: 400px;
+}
+
+.market-depth-row {
+    font-size: 0.85rem;
+    padding: 0.25rem 0.5rem;
+}
+
+.bid-side {
+    background-color: rgba(40, 167, 69, 0.1);
+}
+
+.ask-side {
+    background-color: rgba(220, 53, 69, 0.1);
+}
+
+.btn-group-sm > .btn {
+    font-size: 0.75rem;
+}
+
+#chartContainer {
+    position: relative;
+}
+
+#chartPlaceholder {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 1;
+}
+</style>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let currentSymbol = '';
+let liveUpdatesActive = false;
+let updateInterval;
+let chart;
+
+// Initialize Chart.js chart
+function initChart() {
+    const ctx = document.getElementById('priceChart').getContext('2d');
+    chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: [],
+            datasets: [{
+                label: 'Price',
+                data: [],
+                borderColor: 'rgb(75, 192, 192)',
+                backgroundColor: 'rgba(75, 192, 192, 0.1)',
+                tension: 0.1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: false,
+                    grid: {
+                        color: 'rgba(0,0,0,0.1)'
+                    }
+                },
+                x: {
+                    grid: {
+                        color: 'rgba(0,0,0,0.1)'
+                    }
+                }
+            }
+        }
+    });
+}
+
+// Handle Enter key in search input
+function handleEnter(event) {
+    if (event.key === 'Enter') {
+        searchSymbol();
+    }
+}
+
+// Search symbol function
+async function searchSymbol() {
+    const symbol = document.getElementById('symbolInput').value.trim();
+    if (!symbol) return;
+    
+    loadSymbol(symbol);
+}
+
+// Load symbol data
+async function loadSymbol(symbol) {
+    currentSymbol = symbol;
+    document.getElementById('symbolInput').value = symbol;
+    
+    try {
+        // Show loading state
+        showLoading();
+        
+        // Get quote data
+        await getQuoteData(symbol);
+        
+        // Get market depth
+        await getMarketDepth(symbol);
+        
+        // Get historical data for chart
+        await getHistoricalData(symbol);
+        
+        // Show symbol info
+        showSymbolInfo(symbol);
+        
+    } catch (error) {
+        console.error('Error loading symbol:', error);
+        alert(`Error loading symbol: ${error.message}`);
+    }
+}
+
+// Get quote data
+async function getQuoteData(symbol) {
+    try {
+        const response = await fetch('/api/get_quotes', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({symbols: symbol})
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok && result.d) {
+            displayQuote(result.d[0]);
+        } else {
+            throw new Error(result.error || 'Quote not found');
+        }
+    } catch (error) {
+        throw error;
+    }
+}
+
+// Display quote data
+function displayQuote(quote) {
+    const quoteCard = document.getElementById('quoteCard');
+    const quoteDisplay = document.getElementById('quoteDisplay');
+    
+    const changeClass = quote.v.ch >= 0 ? 'text-success' : 'text-danger';
+    const changeIcon = quote.v.ch >= 0 ? 'fas fa-arrow-up' : 'fas fa-arrow-down';
+    
+    quoteDisplay.innerHTML = `
+        <div class="row">
+            <div class="col-12 mb-2">
+                <h6 class="fw-bold mb-1">${quote.n}</h6>
+                <small class="text-muted">${quote.s}</small>
+            </div>
+            <div class="col-6">
+                <div class="h4 mb-1">₹${quote.v.lp}</div>
+                <div class="${changeClass}">
+                    <i class="${changeIcon} me-1"></i>
+                    ${quote.v.ch >= 0 ? '+' : ''}${quote.v.ch} (${quote.v.chp}%)
+                </div>
+            </div>
+            <div class="col-6 text-end small text-muted">
+                <div>Vol: ${quote.v.volume.toLocaleString()}</div>
+                <div>H: ₹${quote.v.h} L: ₹${quote.v.l}</div>
+                <div>O: ₹${quote.v.o} C: ₹${quote.v.c}</div>
+            </div>
+        </div>
+    `;
+    
+    quoteCard.style.display = 'block';
+}
+
+// Get market depth
+async function getMarketDepth(symbol) {
+    try {
+        const response = await fetch('/api/get_depth', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({symbol: symbol, ohlcv_flag: "1"})
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok && result.d) {
+            displayMarketDepth(result.d);
+        }
+    } catch (error) {
+        console.error('Market depth error:', error);
+    }
+}
+
+// Display market depth
+function displayMarketDepth(depthData) {
+    const marketDepth = document.getElementById('marketDepth');
+    
+    if (!depthData.bid || !depthData.ask) {
+        marketDepth.innerHTML = `
+            <div class="text-center text-muted py-3">
+                <p class="mb-0 small">No depth data available</p>
+            </div>
+        `;
+        return;
+    }
+    
+    let depthHtml = `
+        <div class="px-2 py-1 bg-light border-bottom">
+            <div class="row small fw-bold text-muted">
+                <div class="col-4">Qty</div>
+                <div class="col-4 text-center">Bid</div>
+                <div class="col-4 text-end">Ask</div>
+            </div>
+        </div>
+    `;
+    
+    const maxRows = Math.max(depthData.bid.length, depthData.ask.length);
+    
+    for (let i = 0; i < Math.min(5, maxRows); i++) {
+        const bid = depthData.bid[i] || {};
+        const ask = depthData.ask[i] || {};
+        
+        depthHtml += `
+            <div class="market-depth-row">
+                <div class="row small">
+                    <div class="col-4 text-success">${bid.volume || '-'}</div>
+                    <div class="col-4 text-center text-success">${bid.price || '-'}</div>
+                    <div class="col-4 text-end text-danger">${ask.price || '-'}</div>
+                </div>
+            </div>
+        `;
+    }
+    
+    marketDepth.innerHTML = depthHtml;
+}
+
+// Get historical data for chart
+async function getHistoricalData(symbol) {
+    try {
+        const now = Math.floor(Date.now() / 1000);
+        const oneDay = 24 * 60 * 60;
+        
+        const response = await fetch('/api/get_history', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                symbol: symbol,
+                resolution: 'D',
+                range_from: (now - (7 * oneDay)).toString(),
+                range_to: now.toString(),
+                date_format: '1',
+                cont_flag: '1'
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok && result.candles) {
+            updateChart(result.candles);
+            hideChartPlaceholder();
+        }
+    } catch (error) {
+        console.error('Historical data error:', error);
+    }
+}
+
+// Update chart with historical data
+function updateChart(candles) {
+    const labels = [];
+    const prices = [];
+    
+    candles.forEach(candle => {
+        const date = new Date(candle[0] * 1000);
+        labels.push(date.toLocaleDateString());
+        prices.push(candle[4]); // Close price
+    });
+    
+    chart.data.labels = labels;
+    chart.data.datasets[0].data = prices;
+    chart.data.datasets[0].label = currentSymbol;
+    chart.update();
+}
+
+// Show/hide chart placeholder
+function hideChartPlaceholder() {
+    document.getElementById('chartPlaceholder').style.display = 'none';
+}
+
+function showChartPlaceholder() {
+    document.getElementById('chartPlaceholder').style.display = 'block';
+}
+
+// Show symbol information
+function showSymbolInfo(symbol) {
+    const symbolInfoCard = document.getElementById('symbolInfoCard');
+    const symbolInfo = document.getElementById('symbolInfo');
+    
+    symbolInfo.innerHTML = `
+        <div class="small">
+            <div class="mb-2">
+                <strong>Symbol:</strong> ${symbol}
+            </div>
+            <div class="mb-2">
+                <strong>Exchange:</strong> ${symbol.split(':')[0]}
+            </div>
+            <div class="mb-2">
+                <strong>Instrument:</strong> ${symbol.split('-')[1] || 'EQ'}
+            </div>
+        </div>
+    `;
+    
+    symbolInfoCard.style.display = 'block';
+}
+
+// Show loading state
+function showLoading() {
+    document.getElementById('quoteDisplay').innerHTML = `
+        <div class="text-center py-3">
+            <div class="spinner-border spinner-border-sm text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="mt-2 mb-0 small">Loading quote...</p>
+        </div>
+    `;
+    document.getElementById('quoteCard').style.display = 'block';
+}
+
+// Toggle live updates
+function toggleLiveUpdates() {
+    const btn = document.getElementById('liveUpdateBtn');
+    
+    if (liveUpdatesActive) {
+        clearInterval(updateInterval);
+        liveUpdatesActive = false;
+        btn.innerHTML = '<i class="fas fa-play me-1"></i>Live Updates';
+        btn.classList.remove('btn-success');
+        btn.classList.add('btn-dark');
+    } else {
+        updateInterval = setInterval(() => {
+            if (currentSymbol) {
+                getQuoteData(currentSymbol);
+            }
+        }, 5000); // Update every 5 seconds
+        
+        liveUpdatesActive = true;
+        btn.innerHTML = '<i class="fas fa-pause me-1"></i>Live Updates';
+        btn.classList.remove('btn-dark');
+        btn.classList.add('btn-success');
+    }
+}
+
+// Change timeframe
+function changeTimeframe(timeframe) {
+    // Update active button
+    document.querySelectorAll('.btn-group .btn').forEach(btn => {
+        btn.classList.remove('active');
+    });
+    event.target.classList.add('active');
+    
+    // Reload chart data with new timeframe
+    if (currentSymbol) {
+        getHistoricalData(currentSymbol);
+    }
+}
+
+// Export historical data
+async function exportHistoricalData() {
+    if (!currentSymbol) {
+        alert('Please select a symbol first');
+        return;
+    }
+    
+    // Implementation for CSV export
+    alert('CSV export feature will be implemented');
+}
+
+// Refresh all data
+function refreshAll() {
+    if (currentSymbol) {
+        loadSymbol(currentSymbol);
+    }
+}
+
+// Initialize when page loads
+document.addEventListener('DOMContentLoaded', function() {
+    initChart();
+});
+</script>
+{% endblock %}

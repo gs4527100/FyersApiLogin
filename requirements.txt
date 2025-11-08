@@ -1,0 +1,15 @@
+# Flask and Web Framework - Python 3.13 Compatible
+Flask>=2.3.0
+Werkzeug>=2.3.0
+
+# Fyers API - Latest version with Python 3.13 support
+fyers-apiv3
+
+# Additional utilities
+python-dotenv>=0.19.0
+requests>=2.28.0
+
+# Development dependencies (optional - uncomment if needed)
+# flask-cors>=4.0.0  # If you need CORS support
+# gunicorn>=21.0.0   # For production deployment
+# python-decouple>=3.8  # For environment variable management

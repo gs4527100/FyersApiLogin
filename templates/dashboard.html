@@ -1,0 +1,307 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Fyers Trading{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Welcome Section -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card bg-gradient-primary text-white">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-md-8">
+                            <h2 class="mb-2">
+                                <i class="fas fa-user-circle me-2"></i>
+                                Welcome back!
+                            </h2>
+                            {% if profile and profile.data %}
+                                <p class="mb-0 opacity-75">
+                                    Account: {{ profile.data.fy_id }} | 
+                                    Email: {{ profile.data.email_id }}
+                                </p>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-4 text-end">
+                            <div class="text-white-50">
+                                <i class="fas fa-clock me-1"></i>
+                                Last updated: <span id="last-updated"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Stats -->
+    <div class="row mb-4">
+        <!-- Available Balance -->
+        <div class="col-md-3 mb-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body text-center">
+                    <div class="text-primary mb-2">
+                        <i class="fas fa-wallet fa-2x"></i>
+                    </div>
+                    <h6 class="text-muted mb-1">Available Balance</h6>
+                    <h4 class="text-success mb-0">
+                        {% if funds and funds.fund_limit %}
+                            ₹{{ "%.2f"|format(funds.fund_limit[0].availableBalance|default(0)) }}
+                        {% else %}
+                            ₹0.00
+                        {% endif %}
+                    </h4>
+                </div>
+            </div>
+        </div>
+
+        <!-- Total Holdings Value -->
+        <div class="col-md-3 mb-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body text-center">
+                    <div class="text-info mb-2">
+                        <i class="fas fa-chart-pie fa-2x"></i>
+                    </div>
+                    <h6 class="text-muted mb-1">Holdings Value</h6>
+                    <h4 class="text-info mb-0">
+                        {% if holdings and holdings.holdings %}
+                            ₹{{ "%.2f"|format(holdings.holdings|sum(attribute='marketVal')|default(0)) }}
+                        {% else %}
+                            ₹0.00
+                        {% endif %}
+                    </h4>
+                </div>
+            </div>
+        </div>
+
+        <!-- Total P&L -->
+        <div class="col-md-3 mb-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body text-center">
+                    <div class="text-warning mb-2">
+                        <i class="fas fa-chart-line fa-2x"></i>
+                    </div>
+                    <h6 class="text-muted mb-1">Total P&L</h6>
+                    <h4 class="mb-0" id="total-pnl">
+                        {% if holdings and holdings.holdings %}
+                            {% set total_pnl = holdings.holdings|sum(attribute='pl')|default(0) %}
+                            <span class="{{ 'text-success' if total_pnl >= 0 else 'text-danger' }}">
+                                ₹{{ "%.2f"|format(total_pnl) }}
+                            </span>
+                        {% else %}
+                            ₹0.00
+                        {% endif %}
+                    </h4>
+                </div>
+            </div>
+        </div>
+
+        <!-- Active Positions -->
+        <div class="col-md-3 mb-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body text-center">
+                    <div class="text-secondary mb-2">
+                        <i class="fas fa-list fa-2x"></i>
+                    </div>
+                    <h6 class="text-muted mb-1">Active Positions</h6>
+                    <h4 class="text-secondary mb-0">
+                        {% if positions and positions.netPositions %}
+                            {{ positions.netPositions|length }}
+                        {% else %}
+                            0
+                        {% endif %}
+                    </h4>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Holdings Section -->
+        <div class="col-lg-8 mb-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white border-bottom">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="fas fa-briefcase me-2 text-primary"></i>
+                            Holdings
+                        </h5>
+                        <button class="btn btn-outline-primary btn-sm" onclick="refreshHoldings()">
+                            <i class="fas fa-sync-alt"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    {% if holdings and holdings.holdings %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Symbol</th>
+                                        <th class="text-end">Qty</th>
+                                        <th class="text-end">LTP</th>
+                                        <th class="text-end">Market Value</th>
+                                        <th class="text-end">P&L</th>
+                                        <th class="text-end">P&L %</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for holding in holdings.holdings[:10] %}
+                                    <tr>
+                                        <td>
+                                            <strong>{{ holding.symbol }}</strong>
+                                            <br><small class="text-muted">{{ holding.isin }}</small>
+                                        </td>
+                                        <td class="text-end">{{ holding.qty }}</td>
+                                        <td class="text-end">₹{{ "%.2f"|format(holding.ltp) }}</td>
+                                        <td class="text-end">₹{{ "%.2f"|format(holding.marketVal) }}</td>
+                                        <td class="text-end">
+                                            <span class="{{ 'text-success' if holding.pl >= 0 else 'text-danger' }}">
+                                                ₹{{ "%.2f"|format(holding.pl) }}
+                                            </span>
+                                        </td>
+                                        <td class="text-end">
+                                            <span class="{{ 'text-success' if holding.plPercent >= 0 else 'text-danger' }}">
+                                                {{ "%.2f"|format(holding.plPercent) }}%
+                                            </span>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% if holdings.holdings|length > 10 %}
+                            <div class="text-center">
+                                <small class="text-muted">Showing 10 of {{ holdings.holdings|length }} holdings</small>
+                            </div>
+                        {% endif %}
+                    {% else %}
+                        <div class="text-center text-muted py-4">
+                            <i class="fas fa-inbox fa-3x mb-3 opacity-25"></i>
+                            <p class="mb-0">No holdings found</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Positions Section -->
+        <div class="col-lg-4 mb-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white border-bottom">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="fas fa-exchange-alt me-2 text-success"></i>
+                            Active Positions
+                        </h5>
+                        <button class="btn btn-outline-success btn-sm" onclick="refreshPositions()">
+                            <i class="fas fa-sync-alt"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    {% if positions and positions.netPositions %}
+                        {% for position in positions.netPositions[:5] %}
+                        <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                            <div>
+                                <div class="fw-bold">{{ position.symbol }}</div>
+                                <small class="text-muted">Qty: {{ position.qty }}</small>
+                            </div>
+                            <div class="text-end">
+                                <div class="{{ 'text-success' if position.pl >= 0 else 'text-danger' }}">
+                                    ₹{{ "%.2f"|format(position.pl) }}
+                                </div>
+                                <small class="text-muted">{{ position.side }}</small>
+                            </div>
+                        </div>
+                        {% endfor %}
+                        {% if positions.netPositions|length > 5 %}
+                            <div class="text-center mt-2">
+                                <small class="text-muted">+{{ positions.netPositions|length - 5 }} more</small>
+                            </div>
+                        {% endif %}
+                    {% else %}
+                        <div class="text-center text-muted py-3">
+                            <i class="fas fa-inbox fa-2x mb-2 opacity-25"></i>
+                            <p class="mb-0 small">No active positions</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="card shadow-sm mt-3">
+                <div class="card-header bg-white border-bottom">
+                    <h5 class="mb-0">
+                        <i class="fas fa-bolt me-2 text-warning"></i>
+                        Quick Actions
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="d-grid gap-2">
+                        <a href="{{ url_for('trading') }}" class="btn btn-primary">
+                            <i class="fas fa-plus me-2"></i>Place Order
+                        </a>
+                        <a href="{{ url_for('orders') }}" class="btn btn-outline-primary">
+                            <i class="fas fa-list me-2"></i>View Orders
+                        </a>
+                        <a href="{{ url_for('market_data') }}" class="btn btn-outline-info">
+                            <i class="fas fa-chart-bar me-2"></i>Market Data
+                        </a>
+                        <a href="{{ url_for('volume_screener') }}" class="btn btn-outline-secondary">
+                            <i class="fas fa-volume-up me-2"></i>Volume Screener
+                        </a>
+                        <a href="{{ url_for('stock_list') }}" class="btn btn-outline-primary">
+                            <i class="fas fa-list-alt me-2"></i>Stock List
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.bg-gradient-primary {
+    background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
+}
+
+.card {
+    border-radius: 12px;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(0,0,0,0.1) !important;
+}
+
+.table th {
+    font-weight: 600;
+    font-size: 0.875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+</style>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// Update last updated time
+document.getElementById('last-updated').textContent = new Date().toLocaleTimeString();
+
+// Refresh functions
+function refreshHoldings() {
+    location.reload();
+}
+
+function refreshPositions() {
+    location.reload();
+}
+
+// Auto refresh every 30 seconds
+setInterval(function() {
+    document.getElementById('last-updated').textContent = new Date().toLocaleTimeString();
+}, 30000);
+</script>
+{% endblock %}

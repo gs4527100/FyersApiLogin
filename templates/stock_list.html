@@ -1,0 +1,498 @@
+{% extends "base.html" %}
+
+{% block title %}Stock Volume List - Fyers Trading{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card bg-gradient-stocks text-white">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-md-8">
+                            <h2 class="mb-2">
+                                <i class="fas fa-list me-2"></i>
+                                Stock Volume List
+                            </h2>
+                            <p class="mb-0 opacity-75">Comprehensive list of NSE stocks with current and previous week volume data</p>
+                        </div>
+                        <div class="col-md-4 text-end">
+                            <div class="d-flex gap-2 justify-content-end">
+                                <button class="btn btn-light" id="refreshBtn" onclick="loadStockData()">
+                                    <i class="fas fa-sync-alt me-2"></i>
+                                    Refresh Data
+                                </button>
+                                <button class="btn btn-outline-light" onclick="exportStockData()">
+                                    <i class="fas fa-download me-2"></i>
+                                    Export CSV
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <h6 class="mb-3">
+                        <i class="fas fa-sliders-h me-2 text-primary"></i>
+                        Display Options
+                    </h6>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <label for="stocksPerPage" class="form-label">Stocks per page:</label>
+                            <select class="form-select" id="stocksPerPage" onchange="updateStocksPerPage()">
+                                <option value="5" selected>5 stocks (testing)</option>
+                                <option value="10">10 stocks</option>
+                                <option value="25">25 stocks</option>
+                                <option value="50">50 stocks</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="sortBy" class="form-label">Sort by:</label>
+                            <select class="form-select" id="sortBy" onchange="sortStockData()">
+                                <option value="company_name">Company Name</option>
+                                <option value="current_price">Current Price</option>
+                                <option value="current_week_volume">Current Week Volume</option>
+                                <option value="previous_week_volume">Previous Week Volume</option>
+                                <option value="volume_change_percent" selected>Volume Change %</option>
+                                <option value="volume_ratio">Volume Ratio</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Stats -->
+        <div class="col-md-6">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <h6 class="mb-3">
+                        <i class="fas fa-chart-pie me-2 text-success"></i>
+                        Data Statistics
+                    </h6>
+                    <div class="row text-center">
+                        <div class="col-md-4">
+                            <div class="h5 text-primary mb-1" id="totalStocks">-</div>
+                            <div class="small text-muted">Total Stocks</div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="h5 text-success mb-1" id="currentPage">-</div>
+                            <div class="small text-muted">Current Page</div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="h5 text-info mb-1" id="lastUpdated">-</div>
+                            <div class="small text-muted">Last Updated</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stock Data Table -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white border-bottom">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="fas fa-table me-2 text-primary"></i>
+                            Stock Volume Data
+                        </h5>
+                        <div class="text-muted small" id="dateRange">
+                            Loading date range...
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <!-- Loading State -->
+                    <div id="loadingState" class="text-center py-5">
+                        <div class="spinner-border text-primary mb-3" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <h5>Loading Stock Data...</h5>
+                        <p class="text-muted">Fetching volume data from Fyers API</p>
+                    </div>
+
+                    <!-- Stock Table -->
+                    <div id="stockTable" style="display: none;">
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th width="20%">Company</th>
+                                        <th width="10%" class="text-end">Price</th>
+                                        <th width="15%" class="text-end">Current Week Vol</th>
+                                        <th width="15%" class="text-end">Previous Week Vol</th>
+                                        <th width="12%" class="text-end">Volume Change</th>
+                                        <th width="10%" class="text-end">Change %</th>
+                                        <th width="10%" class="text-end">Ratio</th>
+                                        <th width="8%" class="text-center">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="stockTableBody">
+                                    <!-- Stock data will be populated here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Error State -->
+                    <div id="errorState" class="text-center text-danger py-5" style="display: none;">
+                        <i class="fas fa-exclamation-triangle fa-3x mb-3"></i>
+                        <h5>Failed to Load Stock Data</h5>
+                        <p id="errorMessage">An error occurred while fetching stock data.</p>
+                        <button class="btn btn-outline-primary" onclick="loadStockData()">
+                            <i class="fas fa-redo me-2"></i>Try Again
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pagination -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div class="text-muted">
+                    <span id="paginationInfo">Loading pagination info...</span>
+                </div>
+                <nav>
+                    <ul class="pagination mb-0" id="pagination">
+                        <!-- Pagination buttons will be generated here -->
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.bg-gradient-stocks {
+    background: linear-gradient(135deg, #4fc3f7 0%, #29b6f6 100%);
+}
+
+.card {
+    border-radius: 12px;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(0,0,0,0.1) !important;
+}
+
+.table th {
+    font-weight: 600;
+    font-size: 0.875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-top: none;
+}
+
+.volume-badge {
+    font-family: 'Courier New', monospace;
+    font-weight: 700;
+}
+
+.stock-symbol {
+    font-family: 'Courier New', monospace;
+    font-weight: 600;
+}
+
+.table-responsive {
+    max-height: 600px;
+    overflow-y: auto;
+}
+
+.pagination {
+    --bs-pagination-border-radius: 0.5rem;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.fade-in {
+    animation: fadeIn 0.3s ease-out;
+}
+</style>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let currentStockData = [];
+let currentPage = 1;
+let stocksPerPage = 5;
+let sortDirection = {};
+
+// Load stock data when page loads
+document.addEventListener('DOMContentLoaded', function() {
+    loadStockData();
+});
+
+async function loadStockData(page = 1) {
+    // Show loading state
+    showLoadingState();
+    
+    try {
+        console.log(`Loading stock data - page: ${page}, limit: ${stocksPerPage}`);
+        
+        const response = await fetch('/api/stock_volume_list', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                page: page,
+                limit: stocksPerPage
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok && result.status === 'success') {
+            currentStockData = result.data;
+            currentPage = page;
+            displayStockData(result);
+            updatePagination(result.pagination);
+            updateStats(result);
+        } else {
+            throw new Error(result.error || 'Failed to load stock data');
+        }
+        
+    } catch (error) {
+        console.error('Error loading stock data:', error);
+        showErrorState(error.message);
+    }
+}
+
+function displayStockData(result) {
+    // Hide loading state and show table
+    document.getElementById('loadingState').style.display = 'none';
+    document.getElementById('stockTable').style.display = 'block';
+    document.getElementById('errorState').style.display = 'none';
+    
+    const tbody = document.getElementById('stockTableBody');
+    tbody.innerHTML = '';
+    
+    // Update date range
+    if (result.date_range) {
+        document.getElementById('dateRange').textContent = 
+            `Current Week: ${result.date_range.current_week_start} to Present | Previous Week: ${result.date_range.previous_week_start} to ${result.date_range.previous_week_end}`;
+    }
+    
+    currentStockData.forEach((stock, index) => {
+        const row = createStockRow(stock, index);
+        tbody.appendChild(row);
+    });
+}
+
+function createStockRow(stock, index) {
+    const row = document.createElement('tr');
+    row.className = 'fade-in';
+    
+    // Determine volume change styling
+    const changeClass = stock.volume_change >= 0 ? 'text-success' : 'text-danger';
+    const changeIcon = stock.volume_change >= 0 ? 'fa-arrow-up' : 'fa-arrow-down';
+    
+    // Status badge
+    let statusBadge = '<span class="badge bg-success">Active</span>';
+    if (stock.error) {
+        statusBadge = '<span class="badge bg-danger">Error</span>';
+    } else if (stock.volume_ratio > 2) {
+        statusBadge = '<span class="badge bg-warning text-dark">High Vol</span>';
+    }
+    
+    row.innerHTML = `
+        <td>
+            <div class="fw-bold">${stock.company_name}</div>
+            <div class="small text-muted stock-symbol">${stock.symbol}</div>
+        </td>
+        <td class="text-end">
+            <div class="fw-bold">₹${stock.current_price.toFixed(2)}</div>
+        </td>
+        <td class="text-end">
+            <div class="fw-bold">${formatVolume(stock.current_week_volume)}</div>
+        </td>
+        <td class="text-end">
+            <div class="text-muted">${formatVolume(stock.previous_week_volume)}</div>
+        </td>
+        <td class="text-end ${changeClass}">
+            <i class="fas ${changeIcon} me-1"></i>
+            ${formatVolume(Math.abs(stock.volume_change))}
+        </td>
+        <td class="text-end ${changeClass}">
+            <div class="fw-bold">${stock.volume_change_percent > 0 ? '+' : ''}${stock.volume_change_percent}%</div>
+        </td>
+        <td class="text-end">
+            <span class="badge ${stock.volume_ratio > 1.5 ? 'bg-success' : 'bg-secondary'} volume-badge">
+                ${stock.volume_ratio}x
+            </span>
+        </td>
+        <td class="text-center">
+            ${statusBadge}
+        </td>
+    `;
+    
+    return row;
+}
+
+function formatVolume(volume) {
+    if (volume >= 10000000) {
+        return (volume / 10000000).toFixed(1) + 'Cr';
+    } else if (volume >= 100000) {
+        return (volume / 100000).toFixed(1) + 'L';
+    } else if (volume >= 1000) {
+        return (volume / 1000).toFixed(1) + 'K';
+    }
+    return volume.toString();
+}
+
+function updatePagination(paginationData) {
+    const pagination = document.getElementById('pagination');
+    pagination.innerHTML = '';
+    
+    // Update pagination info
+    document.getElementById('paginationInfo').textContent = 
+        `Showing page ${paginationData.current_page} of ${paginationData.total_pages} (${paginationData.total_stocks} total stocks)`;
+    
+    // Previous button
+    if (paginationData.has_prev) {
+        pagination.appendChild(createPaginationButton(paginationData.current_page - 1, '‹ Previous'));
+    }
+    
+    // Page numbers
+    const startPage = Math.max(1, paginationData.current_page - 2);
+    const endPage = Math.min(paginationData.total_pages, paginationData.current_page + 2);
+    
+    for (let i = startPage; i <= endPage; i++) {
+        pagination.appendChild(createPaginationButton(i, i.toString(), i === paginationData.current_page));
+    }
+    
+    // Next button
+    if (paginationData.has_next) {
+        pagination.appendChild(createPaginationButton(paginationData.current_page + 1, 'Next ›'));
+    }
+}
+
+function createPaginationButton(page, text, isActive = false) {
+    const li = document.createElement('li');
+    li.className = `page-item ${isActive ? 'active' : ''}`;
+    
+    const a = document.createElement('a');
+    a.className = 'page-link';
+    a.href = '#';
+    a.textContent = text;
+    a.onclick = (e) => {
+        e.preventDefault();
+        if (!isActive) {
+            loadStockData(page);
+        }
+    };
+    
+    li.appendChild(a);
+    return li;
+}
+
+function updateStats(result) {
+    document.getElementById('totalStocks').textContent = result.pagination.total_stocks.toLocaleString();
+    document.getElementById('currentPage').textContent = `${result.pagination.current_page}/${result.pagination.total_pages}`;
+    document.getElementById('lastUpdated').textContent = new Date().toLocaleTimeString();
+}
+
+function updateStocksPerPage() {
+    stocksPerPage = parseInt(document.getElementById('stocksPerPage').value);
+    loadStockData(1); // Reset to first page
+}
+
+function sortStockData() {
+    const sortBy = document.getElementById('sortBy').value;
+    
+    // Toggle sort direction
+    sortDirection[sortBy] = sortDirection[sortBy] === 'asc' ? 'desc' : 'asc';
+    
+    currentStockData.sort((a, b) => {
+        let valueA = a[sortBy];
+        let valueB = b[sortBy];
+        
+        // Handle string comparison
+        if (typeof valueA === 'string') {
+            valueA = valueA.toLowerCase();
+            valueB = valueB.toLowerCase();
+        }
+        
+        if (sortDirection[sortBy] === 'asc') {
+            return valueA < valueB ? -1 : valueA > valueB ? 1 : 0;
+        } else {
+            return valueA > valueB ? -1 : valueA < valueB ? 1 : 0;
+        }
+    });
+    
+    // Re-render table with sorted data
+    const tbody = document.getElementById('stockTableBody');
+    tbody.innerHTML = '';
+    currentStockData.forEach((stock, index) => {
+        const row = createStockRow(stock, index);
+        tbody.appendChild(row);
+    });
+}
+
+function exportStockData() {
+    if (!currentStockData.length) {
+        alert('No data to export');
+        return;
+    }
+    
+    // Create CSV content
+    const headers = ['Company', 'Symbol', 'Current Price', 'Current Week Volume', 'Previous Week Volume', 'Volume Change', 'Volume Change %', 'Volume Ratio'];
+    const csvContent = [
+        headers.join(','),
+        ...currentStockData.map(stock => [
+            `"${stock.company_name}"`,
+            stock.symbol,
+            stock.current_price,
+            stock.current_week_volume,
+            stock.previous_week_volume,
+            stock.volume_change,
+            stock.volume_change_percent,
+            stock.volume_ratio
+        ].join(','))
+    ].join('\n');
+    
+    // Download CSV
+    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.style.display = 'none';
+    a.href = url;
+    a.download = `stock_volume_data_${new Date().toISOString().split('T')[0]}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+}
+
+function showLoadingState() {
+    document.getElementById('loadingState').style.display = 'block';
+    document.getElementById('stockTable').style.display = 'none';
+    document.getElementById('errorState').style.display = 'none';
+}
+
+function showErrorState(message) {
+    document.getElementById('loadingState').style.display = 'none';
+    document.getElementById('stockTable').style.display = 'none';
+    document.getElementById('errorState').style.display = 'block';
+    document.getElementById('errorMessage').textContent = message;
+}
+</script>
+{% endblock %}

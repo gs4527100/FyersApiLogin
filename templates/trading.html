@@ -1,0 +1,471 @@
+{% extends "base.html" %}
+
+{% block title %}Trading - Fyers Trading{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card bg-gradient-success text-white">
+                <div class="card-body">
+                    <h2 class="mb-2">
+                        <i class="fas fa-exchange-alt me-2"></i>
+                        Trading Terminal
+                    </h2>
+                    <p class="mb-0 opacity-75">Place orders, manage positions, and execute trades</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Order Form -->
+        <div class="col-lg-4 mb-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white border-bottom">
+                    <h5 class="mb-0">
+                        <i class="fas fa-plus-circle me-2 text-success"></i>
+                        Place Order
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form id="orderForm">
+                        <!-- Order Type Tabs -->
+                        <ul class="nav nav-pills nav-justified mb-3" id="orderTypeTabs">
+                            <li class="nav-item">
+                                <button class="nav-link active" type="button" data-bs-toggle="pill" data-bs-target="#buyOrder">
+                                    <i class="fas fa-arrow-up me-1 text-success"></i>BUY
+                                </button>
+                            </li>
+                            <li class="nav-item">
+                                <button class="nav-link" type="button" data-bs-toggle="pill" data-bs-target="#sellOrder">
+                                    <i class="fas fa-arrow-down me-1 text-danger"></i>SELL
+                                </button>
+                            </li>
+                        </ul>
+
+                        <div class="tab-content">
+                            <!-- Buy Order -->
+                            <div class="tab-pane fade show active" id="buyOrder">
+                                <div class="mb-3">
+                                    <label class="form-label">Symbol</label>
+                                    <div class="input-group">
+                                        <input type="text" class="form-control" id="symbolInput" placeholder="e.g., NSE:SBIN-EQ" required>
+                                        <button class="btn btn-outline-secondary" type="button" onclick="searchSymbol()">
+                                            <i class="fas fa-search"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="row">
+                                    <div class="col-6 mb-3">
+                                        <label class="form-label">Quantity</label>
+                                        <input type="number" class="form-control" id="qtyInput" min="1" required>
+                                    </div>
+                                    <div class="col-6 mb-3">
+                                        <label class="form-label">Product Type</label>
+                                        <select class="form-select" id="productTypeSelect">
+                                            <option value="INTRADAY">Intraday</option>
+                                            <option value="CNC">CNC</option>
+                                            <option value="MARGIN">Margin</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">Order Type</label>
+                                    <select class="form-select" id="orderTypeSelect" onchange="togglePriceFields()">
+                                        <option value="2">Market</option>
+                                        <option value="1">Limit</option>
+                                        <option value="3">Stop Loss</option>
+                                        <option value="4">Stop Loss Market</option>
+                                    </select>
+                                </div>
+
+                                <div class="row" id="priceFields" style="display: none;">
+                                    <div class="col-6 mb-3">
+                                        <label class="form-label">Limit Price</label>
+                                        <input type="number" class="form-control" id="limitPriceInput" step="0.01">
+                                    </div>
+                                    <div class="col-6 mb-3">
+                                        <label class="form-label">Stop Price</label>
+                                        <input type="number" class="form-control" id="stopPriceInput" step="0.01">
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">Validity</label>
+                                    <select class="form-select" id="validitySelect">
+                                        <option value="DAY">Day</option>
+                                        <option value="IOC">IOC</option>
+                                    </select>
+                                </div>
+
+                                <div class="d-grid">
+                                    <button type="submit" class="btn btn-success btn-lg" id="placeOrderBtn">
+                                        <i class="fas fa-check me-2"></i>
+                                        Place Buy Order
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Sell Order (similar structure) -->
+                            <div class="tab-pane fade" id="sellOrder">
+                                <!-- Same form fields but for sell orders -->
+                                <div class="text-center text-muted py-4">
+                                    <p>Sell order form (same structure as buy)</p>
+                                    <p class="small">Side will be set to -1 for sell orders</p>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Quick Quote -->
+            <div class="card shadow-sm mt-3">
+                <div class="card-header bg-white border-bottom">
+                    <h6 class="mb-0">
+                        <i class="fas fa-chart-line me-2 text-info"></i>
+                        Quick Quote
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="input-group mb-2">
+                        <input type="text" class="form-control form-control-sm" id="quoteSymbol" placeholder="Symbol">
+                        <button class="btn btn-outline-primary btn-sm" onclick="getQuote()">
+                            <i class="fas fa-search"></i>
+                        </button>
+                    </div>
+                    <div id="quoteResult" class="small text-muted">
+                        Enter symbol to get live quote
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Market Watch -->
+        <div class="col-lg-4 mb-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white border-bottom">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="fas fa-eye me-2 text-primary"></i>
+                            Market Watch
+                        </h5>
+                        <button class="btn btn-outline-primary btn-sm" onclick="refreshMarketWatch()">
+                            <i class="fas fa-sync-alt"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div id="marketWatchList">
+                        <!-- Default watchlist -->
+                        <div class="watchlist-item d-flex justify-content-between align-items-center py-2 border-bottom">
+                            <div>
+                                <div class="fw-bold">NIFTY 50</div>
+                                <small class="text-muted">NSE:NIFTY50-INDEX</small>
+                            </div>
+                            <div class="text-end">
+                                <div class="fw-bold">19,750.25</div>
+                                <small class="text-success">+125.30 (0.64%)</small>
+                            </div>
+                        </div>
+                        
+                        <div class="watchlist-item d-flex justify-content-between align-items-center py-2 border-bottom">
+                            <div>
+                                <div class="fw-bold">BANK NIFTY</div>
+                                <small class="text-muted">NSE:BANKNIFTY-INDEX</small>
+                            </div>
+                            <div class="text-end">
+                                <div class="fw-bold">45,210.80</div>
+                                <small class="text-danger">-89.45 (-0.20%)</small>
+                            </div>
+                        </div>
+                        
+                        <div class="watchlist-item d-flex justify-content-between align-items-center py-2 border-bottom">
+                            <div>
+                                <div class="fw-bold">RELIANCE</div>
+                                <small class="text-muted">NSE:RELIANCE-EQ</small>
+                            </div>
+                            <div class="text-end">
+                                <div class="fw-bold">2,485.60</div>
+                                <small class="text-success">+12.30 (0.50%)</small>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-3">
+                        <div class="input-group input-group-sm">
+                            <input type="text" class="form-control" id="addWatchSymbol" placeholder="Add symbol to watch">
+                            <button class="btn btn-outline-success" onclick="addToWatch()">
+                                <i class="fas fa-plus"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Order Book & Recent Orders -->
+        <div class="col-lg-4 mb-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white border-bottom">
+                    <ul class="nav nav-tabs card-header-tabs" id="orderBookTabs">
+                        <li class="nav-item">
+                            <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#pendingOrders">
+                                Pending
+                            </button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#executedOrders">
+                                Executed
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+                <div class="card-body">
+                    <div class="tab-content">
+                        <!-- Pending Orders -->
+                        <div class="tab-pane fade show active" id="pendingOrders">
+                            <div id="pendingOrdersList">
+                                <div class="text-center text-muted py-3">
+                                    <i class="fas fa-clock fa-2x mb-2 opacity-25"></i>
+                                    <p class="mb-0 small">No pending orders</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Executed Orders -->
+                        <div class="tab-pane fade" id="executedOrders">
+                            <div id="executedOrdersList">
+                                <div class="text-center text-muted py-3">
+                                    <i class="fas fa-check-circle fa-2x mb-2 opacity-25"></i>
+                                    <p class="mb-0 small">No executed orders today</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Order Status -->
+            <div class="card shadow-sm mt-3" id="orderStatusCard" style="display: none;">
+                <div class="card-header bg-success text-white">
+                    <h6 class="mb-0">
+                        <i class="fas fa-info-circle me-2"></i>
+                        Order Status
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div id="orderStatusContent"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.bg-gradient-success {
+    background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+}
+
+.watchlist-item:hover {
+    background-color: #f8f9fa;
+    border-radius: 4px;
+}
+
+.nav-pills .nav-link {
+    border-radius: 8px;
+}
+
+.nav-pills .nav-link.active {
+    font-weight: 600;
+}
+
+#orderForm .form-control, #orderForm .form-select {
+    border-radius: 6px;
+}
+
+.card {
+    border-radius: 12px;
+}
+</style>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// Order form handling
+document.getElementById('orderForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    placeOrder();
+});
+
+// Toggle price fields based on order type
+function togglePriceFields() {
+    const orderType = document.getElementById('orderTypeSelect').value;
+    const priceFields = document.getElementById('priceFields');
+    
+    if (orderType === '1' || orderType === '3') { // Limit or Stop Loss
+        priceFields.style.display = 'block';
+    } else {
+        priceFields.style.display = 'none';
+    }
+}
+
+// Place order function
+async function placeOrder() {
+    const symbol = document.getElementById('symbolInput').value;
+    const qty = parseInt(document.getElementById('qtyInput').value);
+    const productType = document.getElementById('productTypeSelect').value;
+    const orderType = parseInt(document.getElementById('orderTypeSelect').value);
+    const limitPrice = parseFloat(document.getElementById('limitPriceInput').value) || 0;
+    const stopPrice = parseFloat(document.getElementById('stopPriceInput').value) || 0;
+    const validity = document.getElementById('validitySelect').value;
+    
+    // Determine side (1 for buy, -1 for sell)
+    const activeTab = document.querySelector('#orderTypeTabs .nav-link.active').getAttribute('data-bs-target');
+    const side = activeTab === '#buyOrder' ? 1 : -1;
+    
+    const orderData = {
+        symbol: symbol,
+        qty: qty,
+        type: orderType,
+        side: side,
+        productType: productType,
+        limitPrice: limitPrice,
+        stopPrice: stopPrice,
+        validity: validity,
+        disclosedQty: 0,
+        offlineOrder: false,
+        stopLoss: 0,
+        takeProfit: 0
+    };
+    
+    try {
+        showOrderStatus('Placing order...', 'info');
+        
+        const response = await fetch('/api/place_order', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(orderData)
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok && result.s === 'ok') {
+            showOrderStatus(`Order placed successfully! Order ID: ${result.id}`, 'success');
+            document.getElementById('orderForm').reset();
+            refreshOrders();
+        } else {
+            showOrderStatus(`Order failed: ${result.message || result.error}`, 'error');
+        }
+    } catch (error) {
+        showOrderStatus(`Error: ${error.message}`, 'error');
+    }
+}
+
+// Get quote function
+async function getQuote() {
+    const symbol = document.getElementById('quoteSymbol').value;
+    if (!symbol) return;
+    
+    try {
+        const response = await fetch('/api/get_quotes', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({symbols: symbol})
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok && result.d) {
+            const quote = result.d[0];
+            document.getElementById('quoteResult').innerHTML = `
+                <div class="small">
+                    <div class="fw-bold">${quote.n}</div>
+                    <div>LTP: ₹${quote.v.lp} 
+                        <span class="${quote.v.ch >= 0 ? 'text-success' : 'text-danger'}">
+                            ${quote.v.ch >= 0 ? '+' : ''}${quote.v.ch} (${quote.v.chp}%)
+                        </span>
+                    </div>
+                    <div class="text-muted">Vol: ${quote.v.volume}</div>
+                </div>
+            `;
+        } else {
+            document.getElementById('quoteResult').innerHTML = '<div class="text-danger small">Quote not found</div>';
+        }
+    } catch (error) {
+        document.getElementById('quoteResult').innerHTML = '<div class="text-danger small">Error getting quote</div>';
+    }
+}
+
+// Show order status
+function showOrderStatus(message, type) {
+    const statusCard = document.getElementById('orderStatusCard');
+    const statusContent = document.getElementById('orderStatusContent');
+    
+    const bgClass = type === 'success' ? 'bg-success' : type === 'error' ? 'bg-danger' : 'bg-info';
+    statusCard.querySelector('.card-header').className = `card-header ${bgClass} text-white`;
+    
+    statusContent.innerHTML = `<p class="mb-0">${message}</p>`;
+    statusCard.style.display = 'block';
+    
+    // Auto hide after 5 seconds for success messages
+    if (type === 'success') {
+        setTimeout(() => {
+            statusCard.style.display = 'none';
+        }, 5000);
+    }
+}
+
+// Add symbol to watchlist
+function addToWatch() {
+    const symbol = document.getElementById('addWatchSymbol').value;
+    if (symbol) {
+        // Add to watchlist logic here
+        document.getElementById('addWatchSymbol').value = '';
+    }
+}
+
+// Refresh functions
+function refreshMarketWatch() {
+    // Refresh market watch data
+    console.log('Refreshing market watch...');
+}
+
+function refreshOrders() {
+    // Refresh order data
+    console.log('Refreshing orders...');
+}
+
+function searchSymbol() {
+    // Symbol search logic
+    console.log('Searching symbols...');
+}
+
+// Update market watch every 5 seconds
+setInterval(refreshMarketWatch, 5000);
+
+// Handle tab switching for buy/sell
+document.querySelectorAll('#orderTypeTabs .nav-link').forEach(tab => {
+    tab.addEventListener('click', function() {
+        const target = this.getAttribute('data-bs-target');
+        const button = document.getElementById('placeOrderBtn');
+        
+        if (target === '#buyOrder') {
+            button.innerHTML = '<i class="fas fa-check me-2"></i>Place Buy Order';
+            button.className = 'btn btn-success btn-lg';
+        } else {
+            button.innerHTML = '<i class="fas fa-check me-2"></i>Place Sell Order';
+            button.className = 'btn btn-danger btn-lg';
+        }
+    });
+});
+</script>
+{% endblock %}

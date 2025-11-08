@@ -1,0 +1,774 @@
+{% extends "base.html" %}
+
+{% block title %}Volume Screener - Fyers Trading{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card bg-gradient-volume text-white">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-md-8">
+                            <h2 class="mb-2">
+                                <i class="fas fa-volume-up me-2"></i>
+                                Volume Screener
+                            </h2>
+                            <p class="mb-0 opacity-75">Find NSE stocks with high volume spikes using live Fyers data</p>
+                        </div>
+                        <div class="col-md-4 text-end">
+                            <button class="btn btn-light btn-lg" id="runScreenerBtn" onclick="runVolumeScreener()">
+                                <i class="fas fa-search me-2"></i>
+                                Run Screener
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Screening Criteria Configuration -->
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white border-bottom">
+                    <h5 class="mb-0">
+                        <i class="fas fa-cog me-2 text-primary"></i>
+                        Screening Configuration
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form id="screenerConfig">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="volumeThreshold" class="form-label fw-bold">
+                                        <i class="fas fa-chart-bar me-1 text-success"></i>
+                                        Volume Threshold (%)
+                                    </label>
+                                    <div class="input-group">
+                                        <input type="number" class="form-control" id="volumeThreshold" 
+                                               value="200" min="50" max="1000" step="10"
+                                               placeholder="e.g., 200 for 2x volume">
+                                        <span class="input-group-text">%</span>
+                                    </div>
+                                    <div class="form-text">
+                                        Minimum volume increase percentage (e.g., 200% = 2x volume)
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="timeFrame" class="form-label fw-bold">
+                                        <i class="fas fa-calendar me-1 text-info"></i>
+                                        Time Frame
+                                    </label>
+                                    <select class="form-select" id="timeFrame" onchange="updateTimeFrameConfig()">
+                                        <option value="daily">Daily (Today vs Yesterday)</option>
+                                        <option value="weekly" selected>Weekly (This Week vs Last Week)</option>
+                                        <option value="biweekly">Bi-Weekly (Last 14 days vs Previous 14 days)</option>
+                                        <option value="monthly">Monthly (Last 30 days vs Previous 30 days)</option>
+                                        <option value="custom">Custom Period</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Custom Time Frame Options -->
+                        <div id="customTimeFrame" class="row" style="display: none;">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="customDays" class="form-label fw-bold">
+                                        <i class="fas fa-clock me-1 text-warning"></i>
+                                        Period Duration (Days)
+                                    </label>
+                                    <input type="number" class="form-control" id="customDays" 
+                                           value="7" min="1" max="90" step="1"
+                                           placeholder="e.g., 7 for weekly comparison">
+                                    <div class="form-text">
+                                        Number of days for each comparison period
+                                    </div>
+                                </div>
+                            </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="indexFilter" class="form-label fw-bold">
+                                <i class="fas fa-chart-line me-1 text-warning"></i>
+                                Index/Sector Filter
+                            </label>
+                            <select class="form-select" id="indexFilter" onchange="updateIndexFilter()">
+                                <option value="nifty50" selected>Nifty 50 (50 stocks)</option>
+                                <option value="nifty100">Nifty 100 (~85 stocks)</option>
+                                <option value="banknifty">Bank Nifty (12 stocks)</option>
+                                <option value="auto">Auto Sector (15 stocks)</option>
+                                <option value="it">IT Sector (10 stocks)</option>
+                                <option value="pharma">Pharma Sector (10 stocks)</option>
+                                <option value="fmcg">FMCG Sector (10 stocks)</option>
+                                <option value="metal">Metal Sector (10 stocks)</option>
+                                <option value="all">All NSE Stocks (~500 stocks)</option>
+                            </select>
+                            <div class="form-text">
+                                Choose index or sector to scan
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="stockLimit" class="form-label fw-bold">
+                                <i class="fas fa-list me-1 text-secondary"></i>
+                                Stocks to Scan
+                            </label>
+                            <select class="form-select" id="stockLimit" onchange="updateStockLimit()">
+                                <option value="10" selected>Top 10 Stocks</option>
+                                <option value="25">Top 25 Stocks</option>
+                                <option value="50">Top 50 Stocks</option>
+                                <option value="100">Top 100 Stocks</option>
+                                <option value="200">Top 200 Stocks</option>
+                                <option value="all">All Available Stocks</option>
+                            </select>
+                            <div class="form-text">
+                                Number of stocks to actually scan from selected index
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">
+                                <i class="fas fa-info-circle me-1 text-info"></i>
+                                Scan Summary
+                            </label>
+                            <div class="card bg-light">
+                                <div class="card-body py-2">
+                                    <div class="row text-center">
+                                        <div class="col-6">
+                                            <div class="fw-bold text-primary" id="selectedIndexName">Nifty 50</div>
+                                            <div class="small text-muted">Selected Index</div>
+                                        </div>
+                                        <div class="col-6">
+                                            <div class="fw-bold text-success" id="stocksToScan">10</div>
+                                            <div class="small text-muted">Stocks to Scan</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                        </div>
+                        
+                        <!-- Current Configuration Summary -->
+                        <div class="row mt-3">
+                            <div class="col-12">
+                                <div class="alert alert-light border">
+                                    <h6 class="mb-2">
+                                        <i class="fas fa-info-circle me-1 text-primary"></i>
+                                        Current Screening Logic:
+                                    </h6>
+                                    <p class="mb-1" id="screeningLogic">
+                                        Current Period Volume ÷ Previous Period Volume ≥ <span id="thresholdDisplay">2.0x</span>
+                                    </p>
+                                    <p class="mb-0 small text-muted" id="screeningDescription">
+                                        Comparing this week's volume with last week's volume across NSE equity stocks.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Quick Stats -->
+        <div class="col-md-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white border-bottom">
+                    <h6 class="mb-0">
+                        <i class="fas fa-chart-pie me-2 text-success"></i>
+                        Screening Stats
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small">Stocks Screened:</span>
+                        <span class="fw-bold" id="stocksScreened">-</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small">High Volume Found:</span>
+                        <span class="fw-bold text-success" id="highVolumeFound">-</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small">Last Updated:</span>
+                        <span class="small text-muted" id="lastUpdated">Never</span>
+                    </div>
+                    <div class="mt-3">
+                        <div class="progress" style="height: 6px;">
+                            <div class="progress-bar bg-success" role="progressbar" style="width: 0%" id="successRate"></div>
+                        </div>
+                        <div class="small text-muted text-center mt-1">Success Rate</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results Section -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white border-bottom">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="fas fa-list-alt me-2 text-primary"></i>
+                            Screening Results
+                        </h5>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-secondary" onclick="sortResults('volume_ratio')">
+                                <i class="fas fa-sort-amount-down me-1"></i>Sort by Volume
+                            </button>
+                            <button class="btn btn-outline-secondary" onclick="sortResults('price_change')">
+                                <i class="fas fa-chart-line me-1"></i>Sort by Price Change
+                            </button>
+                            <button class="btn btn-outline-success" onclick="exportResults()">
+                                <i class="fas fa-download me-1"></i>Export CSV
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- Loading State -->
+                    <div id="loadingState" class="text-center py-5" style="display: none;">
+                        <div class="spinner-border text-primary mb-3" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <h5>Screening Stocks...</h5>
+                        <p class="text-muted">Analyzing volume data from live Fyers symbol master</p>
+                        <div class="progress mx-auto" style="width: 300px;">
+                            <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                                 role="progressbar" style="width: 0%" id="progressBar"></div>
+                        </div>
+                        <p class="small text-muted mt-2" id="progressText">Initializing...</p>
+                    </div>
+
+                    <!-- No Results State -->
+                    <div id="noResultsState" class="text-center text-muted py-5">
+                        <i class="fas fa-search fa-3x mb-3 opacity-25"></i>
+                        <h5>Ready to Screen</h5>
+                        <p class="mb-3">Click "Run Screener" to analyze live NSE equity data from Fyers</p>
+                        <button class="btn btn-primary" onclick="runVolumeScreener()">
+                            <i class="fas fa-play me-2"></i>Start Screening
+                        </button>
+                    </div>
+
+                    <!-- Results Table -->
+                    <div id="resultsTable" style="display: none;">
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Company</th>
+                                        <th class="text-end">Current Price</th>
+                                        <th class="text-end">Price Change</th>
+                                        <th class="text-end">Volume Ratio</th>
+                                        <th class="text-end">Current Week Vol</th>
+                                        <th class="text-end">Previous Week Vol</th>
+                                        <th class="text-end">Volume Increase</th>
+                                        <th class="text-center">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="resultsTableBody">
+                                    <!-- Results will be populated here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Error State -->
+                    <div id="errorState" class="text-center text-danger py-5" style="display: none;">
+                        <i class="fas fa-exclamation-triangle fa-3x mb-3"></i>
+                        <h5>Screening Failed</h5>
+                        <p id="errorMessage">An error occurred while screening stocks.</p>
+                        <button class="btn btn-outline-primary" onclick="runVolumeScreener()">
+                            <i class="fas fa-redo me-2"></i>Try Again
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.bg-gradient-volume {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.card {
+    border-radius: 12px;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(0,0,0,0.1) !important;
+}
+
+.table th {
+    font-weight: 600;
+    font-size: 0.875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.volume-badge {
+    font-family: 'Courier New', monospace;
+    font-weight: 700;
+}
+
+.progress {
+    border-radius: 10px;
+}
+
+.stock-symbol {
+    font-family: 'Courier New', monospace;
+    font-weight: 600;
+}
+
+@keyframes pulse {
+    0% { opacity: 1; }
+    50% { opacity: 0.5; }
+    100% { opacity: 1; }
+}
+
+.loading-pulse {
+    animation: pulse 2s infinite;
+}
+</style>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let currentResults = [];
+let sortDirection = {};
+
+async function runVolumeScreener() {
+    // Get configuration values
+    const config = getScreenerConfig();
+    
+    // Validate configuration
+    if (!validateConfig(config)) {
+        return;
+    }
+    
+    // Show loading state
+    showLoadingState();
+    
+    try {
+        // Simulate progress for better UX
+        updateProgress(10, 'Connecting to Fyers API...');
+        
+        const response = await fetch('/api/volume_screener', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(config)
+        });
+        
+        updateProgress(50, 'Fetching historical data...');
+        
+        const result = await response.json();
+        
+        updateProgress(80, 'Calculating volume ratios...');
+        
+        if (response.ok && result.status === 'success') {
+            updateProgress(100, 'Complete!');
+            setTimeout(() => {
+                displayResults(result);
+            }, 500);
+        } else {
+            throw new Error(result.error || 'Screening failed');
+        }
+        
+    } catch (error) {
+        console.error('Screening error:', error);
+        showErrorState(error.message);
+    }
+}
+
+        function getScreenerConfig() {
+            const volumeThreshold = parseFloat(document.getElementById('volumeThreshold').value) || 200;
+            const timeFrame = document.getElementById('timeFrame').value;
+            const customDays = parseInt(document.getElementById('customDays').value) || 7;
+            const indexFilter = document.getElementById('indexFilter').value;
+            const stockLimit = document.getElementById('stockLimit').value;
+            
+            // Convert "all" to actual number for API
+            let actualStockLimit = stockLimit;
+            if (stockLimit === 'all') {
+                // Set high number to get all stocks
+                actualStockLimit = 10000;
+            } else {
+                actualStockLimit = parseInt(stockLimit) || 10;
+            }
+            
+            return {
+                volume_threshold: volumeThreshold / 100, // Convert percentage to decimal (e.g., 200% -> 2.0)
+                time_frame: timeFrame,
+                custom_days: customDays,
+                index_filter: indexFilter,
+                stock_limit: actualStockLimit
+            };
+        }
+
+function validateConfig(config) {
+    if (config.volume_threshold < 0.5 || config.volume_threshold > 10) {
+        alert('Volume threshold must be between 50% and 1000%');
+        return false;
+    }
+    
+    if (config.time_frame === 'custom' && (config.custom_days < 1 || config.custom_days > 90)) {
+        alert('Custom period must be between 1 and 90 days');
+        return false;
+    }
+    
+    return true;
+}
+
+function updateTimeFrameConfig() {
+    const timeFrame = document.getElementById('timeFrame').value;
+    const customTimeFrame = document.getElementById('customTimeFrame');
+    const stockLimitContainer = document.getElementById('customTimeFrame');
+    
+    if (timeFrame === 'custom') {
+        customTimeFrame.style.display = 'flex';
+    } else {
+        customTimeFrame.style.display = 'none';
+    }
+    
+    updateScreeningDescription();
+}
+
+function updateIndexFilter() {
+    const indexFilter = document.getElementById('indexFilter').value;
+    const indexNames = {
+        'nifty50': 'Nifty 50',
+        'nifty100': 'Nifty 100',
+        'banknifty': 'Bank Nifty',
+        'auto': 'Auto Sector',
+        'it': 'IT Sector',
+        'pharma': 'Pharma Sector',
+        'fmcg': 'FMCG Sector',
+        'metal': 'Metal Sector',
+        'all': 'All NSE Stocks'
+    };
+    
+    document.getElementById('selectedIndexName').textContent = indexNames[indexFilter] || 'Selected Index';
+    updateStockLimit();
+    updateScreeningDescription();
+}
+
+function updateStockLimit() {
+    const stockLimit = document.getElementById('stockLimit').value;
+    const indexFilter = document.getElementById('indexFilter').value;
+    
+    let displayLimit = stockLimit;
+    if (stockLimit === 'all') {
+        // Show estimated count based on index
+        const indexCounts = {
+            'nifty50': '50',
+            'nifty100': '~85',
+            'banknifty': '12',
+            'auto': '15',
+            'it': '10',
+            'pharma': '10',
+            'fmcg': '10',
+            'metal': '10',
+            'all': '~500'
+        };
+        displayLimit = indexCounts[indexFilter] || 'All';
+    }
+    
+    document.getElementById('stocksToScan').textContent = displayLimit;
+    updateScreeningDescription();
+}
+
+function updateScreeningDescription() {
+    const volumeThreshold = parseFloat(document.getElementById('volumeThreshold').value) || 200;
+    const timeFrame = document.getElementById('timeFrame').value;
+    const customDays = parseInt(document.getElementById('customDays').value) || 7;
+    const indexFilter = document.getElementById('indexFilter').value;
+    const stockLimit = document.getElementById('stockLimit').value;
+    
+    // Update threshold display
+    document.getElementById('thresholdDisplay').textContent = (volumeThreshold / 100).toFixed(1) + 'x';
+    
+    // Get index name for description
+    const indexNames = {
+        'nifty50': 'Nifty 50',
+        'nifty100': 'Nifty 100',
+        'banknifty': 'Bank Nifty',
+        'auto': 'Auto sector',
+        'it': 'IT sector',
+        'pharma': 'Pharma sector',
+        'fmcg': 'FMCG sector',
+        'metal': 'Metal sector',
+        'all': 'all NSE equity'
+    };
+    
+    const indexName = indexNames[indexFilter] || 'selected';
+    
+    // Update description based on time frame
+    let description = '';
+    switch (timeFrame) {
+        case 'daily':
+            description = `Comparing today's volume with yesterday's volume across ${indexName} stocks.`;
+            break;
+        case 'weekly':
+            description = `Comparing this week's volume with last week's volume across ${indexName} stocks.`;
+            break;
+        case 'biweekly':
+            description = `Comparing last 14 days volume with previous 14 days volume across ${indexName} stocks.`;
+            break;
+        case 'monthly':
+            description = `Comparing last 30 days volume with previous 30 days volume across ${indexName} stocks.`;
+            break;
+        case 'custom':
+            description = `Comparing last ${customDays} days volume with previous ${customDays} days volume across ${indexName} stocks.`;
+            break;
+    }
+    
+    document.getElementById('screeningDescription').textContent = description;
+}
+
+function showLoadingState() {
+    document.getElementById('noResultsState').style.display = 'none';
+    document.getElementById('resultsTable').style.display = 'none';
+    document.getElementById('errorState').style.display = 'none';
+    document.getElementById('loadingState').style.display = 'block';
+    
+    // Reset progress
+    updateProgress(0, 'Initializing...');
+}
+
+function updateProgress(percentage, text) {
+    document.getElementById('progressBar').style.width = percentage + '%';
+    document.getElementById('progressText').textContent = text;
+}
+
+function displayResults(result) {
+    currentResults = result.data;
+    
+    // Hide loading state
+    document.getElementById('loadingState').style.display = 'none';
+    
+    if (currentResults.length === 0) {
+        showNoResultsMessage();
+        return;
+    }
+    
+    // Update stats
+    document.getElementById('stocksScreened').textContent = result.total_stocks_screened;
+    document.getElementById('highVolumeFound').textContent = result.high_volume_stocks_found;
+    document.getElementById('lastUpdated').textContent = new Date().toLocaleTimeString();
+    
+    const successRate = (result.high_volume_stocks_found / result.total_stocks_screened * 100).toFixed(1);
+    document.getElementById('successRate').style.width = successRate + '%';
+    document.getElementById('successRate').textContent = successRate + '%';
+    
+    // Show results table
+    document.getElementById('resultsTable').style.display = 'block';
+    
+    // Populate table
+    const tbody = document.getElementById('resultsTableBody');
+    tbody.innerHTML = '';
+    
+    currentResults.forEach(stock => {
+        const row = createResultRow(stock);
+        tbody.appendChild(row);
+    });
+}
+
+function createResultRow(stock) {
+    const row = document.createElement('tr');
+    row.className = 'fade-in';
+    
+    const priceChangeClass = stock.price_change >= 0 ? 'text-success' : 'text-danger';
+    const priceChangeIcon = stock.price_change >= 0 ? 'fa-arrow-up' : 'fa-arrow-down';
+    
+    row.innerHTML = `
+        <td>
+            <div class="fw-bold">${stock.company_name}</div>
+            <div class="small text-muted stock-symbol">${stock.symbol}</div>
+        </td>
+        <td class="text-end">
+            <div class="fw-bold">₹${stock.current_price.toFixed(2)}</div>
+        </td>
+        <td class="text-end ${priceChangeClass}">
+            <i class="fas ${priceChangeIcon} me-1"></i>
+            ₹${Math.abs(stock.price_change).toFixed(2)}
+        </td>
+        <td class="text-end">
+            <span class="badge bg-success volume-badge">${stock.volume_ratio}x</span>
+        </td>
+        <td class="text-end">
+            <div class="small">${formatVolume(stock.current_week_volume)}</div>
+        </td>
+        <td class="text-end">
+            <div class="small text-muted">${formatVolume(stock.previous_week_volume)}</div>
+        </td>
+        <td class="text-end">
+            <span class="badge bg-info">+${stock.percentage_increase}%</span>
+        </td>
+        <td class="text-center">
+            <div class="btn-group btn-group-sm">
+                <button class="btn btn-outline-primary btn-sm" onclick="viewChart('${stock.symbol}')" title="View Chart">
+                    <i class="fas fa-chart-line"></i>
+                </button>
+                <button class="btn btn-outline-success btn-sm" onclick="addToWatchlist('${stock.symbol}')" title="Add to Watchlist">
+                    <i class="fas fa-eye"></i>
+                </button>
+                <button class="btn btn-outline-warning btn-sm" onclick="quickTrade('${stock.symbol}')" title="Quick Trade">
+                    <i class="fas fa-exchange-alt"></i>
+                </button>
+            </div>
+        </td>
+    `;
+    
+    return row;
+}
+
+function formatVolume(volume) {
+    if (volume >= 10000000) {
+        return (volume / 10000000).toFixed(1) + 'Cr';
+    } else if (volume >= 100000) {
+        return (volume / 100000).toFixed(1) + 'L';
+    } else if (volume >= 1000) {
+        return (volume / 1000).toFixed(1) + 'K';
+    }
+    return volume.toString();
+}
+
+function showNoResultsMessage() {
+    document.getElementById('resultsTable').style.display = 'none';
+    document.getElementById('noResultsState').innerHTML = `
+        <i class="fas fa-chart-bar fa-3x mb-3 opacity-25"></i>
+        <h5>No High-Volume Stocks Found</h5>
+        <p class="mb-3">No NSE stocks met the volume criteria in the current screening.</p>
+        <button class="btn btn-primary" onclick="runVolumeScreener()">
+            <i class="fas fa-redo me-2"></i>Run Screener Again
+        </button>
+    `;
+    document.getElementById('noResultsState').style.display = 'block';
+}
+
+function showErrorState(message) {
+    document.getElementById('loadingState').style.display = 'none';
+    document.getElementById('errorMessage').textContent = message;
+    document.getElementById('errorState').style.display = 'block';
+}
+
+function sortResults(column) {
+    if (!currentResults.length) return;
+    
+    // Toggle sort direction
+    sortDirection[column] = sortDirection[column] === 'asc' ? 'desc' : 'asc';
+    
+    currentResults.sort((a, b) => {
+        let valueA = a[column];
+        let valueB = b[column];
+        
+        if (sortDirection[column] === 'asc') {
+            return valueA - valueB;
+        } else {
+            return valueB - valueA;
+        }
+    });
+    
+    // Re-render table
+    const tbody = document.getElementById('resultsTableBody');
+    tbody.innerHTML = '';
+    currentResults.forEach(stock => {
+        const row = createResultRow(stock);
+        tbody.appendChild(row);
+    });
+}
+
+function exportResults() {
+    if (!currentResults.length) {
+        alert('No results to export');
+        return;
+    }
+    
+    // Create CSV content
+    const headers = ['Company', 'Symbol', 'Current Price', 'Price Change', 'Volume Ratio', 'Current Week Volume', 'Previous Week Volume', 'Volume Increase %'];
+    const csvContent = [
+        headers.join(','),
+        ...currentResults.map(stock => [
+            `"${stock.company_name}"`,
+            stock.symbol,
+            stock.current_price,
+            stock.price_change,
+            stock.volume_ratio,
+            stock.current_week_volume,
+            stock.previous_week_volume,
+            stock.percentage_increase
+        ].join(','))
+    ].join('\n');
+    
+    // Download CSV
+    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.style.display = 'none';
+    a.href = url;
+    a.download = `volume_screener_${new Date().toISOString().split('T')[0]}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+}
+
+function viewChart(symbol) {
+    // Redirect to market data page with symbol
+    window.location.href = `/market-data?symbol=${encodeURIComponent(symbol)}`;
+}
+
+function addToWatchlist(symbol) {
+    // Add to watchlist functionality
+    alert(`Added ${symbol} to watchlist`);
+}
+
+function quickTrade(symbol) {
+    // Redirect to trading page with pre-filled symbol
+    window.location.href = `/trading?symbol=${encodeURIComponent(symbol)}`;
+}
+
+// Auto-run screener on page load if user is authenticated
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize configuration
+    initializeScreenerConfig();
+    
+    // You can uncomment this to auto-run on page load
+    // runVolumeScreener();
+});
+
+// Initialize screener configuration
+function initializeScreenerConfig() {
+    // Add event listeners for real-time updates
+    document.getElementById('volumeThreshold').addEventListener('input', updateScreeningDescription);
+    document.getElementById('timeFrame').addEventListener('change', updateTimeFrameConfig);
+    document.getElementById('customDays').addEventListener('input', updateScreeningDescription);
+    document.getElementById('indexFilter').addEventListener('change', updateIndexFilter);
+    document.getElementById('stockLimit').addEventListener('change', updateStockLimit);
+    
+    // Initialize all UI elements
+    updateTimeFrameConfig();
+    updateIndexFilter();
+    updateStockLimit();
+    updateScreeningDescription();
+}
+</script>
+{% endblock %}
