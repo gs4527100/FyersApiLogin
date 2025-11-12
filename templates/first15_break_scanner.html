@@ -1,0 +1,377 @@
+{% extends "base.html" %}
+
+{% block title %}First 15m Break Scanner - Fyers Trading{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+	<div class="row mb-4">
+		<div class="col-12">
+			<div class="card bg-gradient-break text-white">
+				<div class="card-body">
+					<div class="row align-items-center">
+						<div class="col-md-8">
+							<h2 class="mb-2">
+								<i class="fas fa-bolt me-2"></i>
+								First 15-Minute Breakout/Breakdown
+							</h2>
+							<p class="mb-0 opacity-75">
+								Scans for symbols where the latest close confirms a break of the first 15-minute candle high/low.
+							</p>
+						</div>
+						<div class="col-md-4 text-end">
+							<button class="btn btn-light btn-lg" id="runScannerBtn" onclick="runFirst15Scanner()">
+								<i class="fas fa-search me-2"></i>
+								Run Scanner
+							</button>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<div class="row mb-4">
+		<div class="col-md-8">
+			<div class="card shadow-sm">
+				<div class="card-header bg-white border-bottom">
+					<h5 class="mb-0">
+						<i class="fas fa-cog me-2 text-primary"></i>
+						Configuration
+					</h5>
+				</div>
+				<div class="card-body">
+					<form id="scannerConfig">
+						<div class="row">
+							<div class="col-md-6">
+								<div class="mb-3">
+									<label for="indexFilter" class="form-label fw-bold">
+										<i class="fas fa-layer-group me-1 text-warning"></i>
+										Index/Sector
+									</label>
+									<select class="form-select" id="indexFilter">
+										<option value="nifty50" selected>Nifty 50</option>
+										<option value="nifty100">Nifty 100</option>
+										<option value="banknifty">Bank Nifty</option>
+										<option value="auto">Auto Sector</option>
+										<option value="it">IT Sector</option>
+										<option value="pharma">Pharma Sector</option>
+										<option value="fmcg">FMCG Sector</option>
+										<option value="metal">Metal Sector</option>
+										<option value="all">All NSE Stocks (~500)</option>
+									</select>
+								</div>
+							</div>
+							<div class="col-md-6">
+								<div class="mb-3">
+									<label for="stockLimit" class="form-label fw-bold">
+										<i class="fas fa-list me-1 text-secondary"></i>
+										Stocks to Scan
+									</label>
+									<select class="form-select" id="stockLimit">
+										<option value="25" selected>Top 25</option>
+										<option value="50">Top 50</option>
+										<option value="100">Top 100</option>
+										<option value="200">Top 200</option>
+										<option value="500">Top 500</option>
+									</select>
+								</div>
+							</div>
+						</div>
+						<div class="row">
+							<div class="col-md-4">
+								<div class="mb-3">
+									<label for="breakPreference" class="form-label fw-bold">
+										<i class="fas fa-arrows-up-down me-1 text-info"></i>
+										Direction
+									</label>
+									<select class="form-select" id="breakPreference">
+										<option value="all" selected>Both (Breakout & Breakdown)</option>
+										<option value="breakout">Breakout only</option>
+										<option value="breakdown">Breakdown only</option>
+									</select>
+								</div>
+							</div>
+							<div class="col-md-4">
+								<div class="mb-3">
+									<label for="openCondBreakout" class="form-label fw-bold">
+										<i class="fas fa-equals me-1 text-success"></i>
+										Open vs Prev Day High (Breakout)
+									</label>
+									<select class="form-select" id="openCondBreakout">
+										<option value="equals_prev_high" selected>Equals previous high</option>
+										<option value="ge_prev_high">≥ previous high</option>
+										<option value="none">No condition</option>
+									</select>
+								</div>
+							</div>
+							<div class="col-md-4">
+								<div class="mb-3">
+									<label for="openCondBreakdown" class="form-label fw-bold">
+										<i class="fas fa-less-than me-1 text-danger"></i>
+										Open vs Prev Day Low (Breakdown)
+									</label>
+									<select class="form-select" id="openCondBreakdown">
+										<option value="lt_prev_low" selected>&lt; previous low</option>
+										<option value="le_prev_low">&le; previous low</option>
+										<option value="equals_prev_low">Equals previous low</option>
+										<option value="none">No condition</option>
+									</select>
+								</div>
+							</div>
+						</div>
+						<div class="row">
+							<div class="col-md-4">
+								<div class="mb-3">
+									<label for="tolerance" class="form-label fw-bold">
+										<i class="fas fa-ruler-horizontal me-1 text-secondary"></i>
+										Tolerance (INR)
+									</label>
+									<input type="number" min="0" step="0.01" class="form-control" id="tolerance" value="0.01" />
+									<div class="form-text">Used for equality/inequality checks</div>
+								</div>
+							</div>
+							<div class="col-md-8">
+								<div class="mb-3">
+									<label for="openVsPrevClose" class="form-label fw-bold">
+										<i class="fas fa-arrows-left-right-to-line me-1 text-primary"></i>
+										Open vs Previous Day Close
+									</label>
+									<select class="form-select" id="openVsPrevClose">
+										<option value="none" selected>No condition</option>
+										<option value="gt_prev_close">&gt; previous close</option>
+										<option value="ge_prev_close">&ge; previous close</option>
+										<option value="eq_prev_close">= previous close</option>
+										<option value="le_prev_close">&le; previous close</option>
+										<option value="lt_prev_close">&lt; previous close</option>
+									</select>
+								</div>
+							</div>
+						</div>
+						<div class="alert alert-light border mb-0">
+							<i class="fas fa-info-circle me-1 text-primary"></i>
+							Logic: If latest 15m close ≥ first 15m high → Breakout; if latest 15m close ≤ first 15m low → Breakdown.
+						</div>
+					</form>
+				</div>
+			</div>
+		</div>
+		<div class="col-md-4">
+			<div class="card shadow-sm">
+				<div class="card-header bg-white border-bottom">
+					<h6 class="mb-0">
+						<i class="fas fa-chart-pie me-2 text-success"></i>
+						Stats
+					</h6>
+				</div>
+				<div class="card-body">
+					<div class="d-flex justify-content-between align-items-center mb-2">
+						<span class="small">Matches Found:</span>
+						<span class="fw-bold text-primary" id="matchesFound">-</span>
+					</div>
+					<div class="d-flex justify-content-between align-items-center mb-2">
+						<span class="small">Index Filter:</span>
+						<span class="fw-bold" id="selectedIndexName">Nifty 50</span>
+					</div>
+					<div class="d-flex justify-content-between align-items-center mb-2">
+						<span class="small">Stocks Scanned:</span>
+						<span class="fw-bold" id="stocksScanned">-</span>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<div class="row">
+		<div class="col-12">
+			<div class="card shadow-sm">
+				<div class="card-header bg-white border-bottom">
+					<div class="d-flex justify-content-between align-items-center">
+						<h5 class="mb-0">
+							<i class="fas fa-list-alt me-2 text-primary"></i>
+							Results
+						</h5>
+						<div class="btn-group btn-group-sm">
+							<button class="btn btn-outline-secondary" onclick="sortResults('direction')">
+								<i class="fas fa-sort me-1"></i>Sort by Direction
+							</button>
+						</div>
+					</div>
+				</div>
+				<div class="card-body">
+					<div id="loadingState" class="text-center py-5" style="display: none;">
+						<div class="spinner-border text-primary mb-3" role="status">
+							<span class="visually-hidden">Loading...</span>
+						</div>
+						<h6 class="loading-pulse">Scanning 15m candles...</h6>
+					</div>
+
+					<div id="noResultsState" class="text-center text-muted py-5">
+						<i class="fas fa-search fa-3x mb-3 opacity-25"></i>
+						<h5>Ready to Scan</h5>
+						<p class="mb-3">Click "Run Scanner" to analyze first 15-minute breaks</p>
+						<button class="btn btn-primary" onclick="runFirst15Scanner()">
+							<i class="fas fa-play me-2"></i>Start
+						</button>
+					</div>
+
+					<div id="resultsTable" style="display: none;">
+						<div class="table-responsive">
+							<table class="table table-hover">
+								<thead class="table-light">
+									<tr>
+										<th>Company</th>
+										<th class="text-end">Current Price</th>
+										<th class="text-end">First 15m High</th>
+										<th class="text-end">First 15m Low</th>
+										<th class="text-end">Prev Day High</th>
+										<th class="text-end">Prev Day Low</th>
+										<th class="text-end">Today Open</th>
+										<th class="text-end">Latest Close</th>
+										<th class="text-center">Direction</th>
+									</tr>
+								</thead>
+								<tbody id="resultsTableBody"></tbody>
+							</table>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<style>
+.bg-gradient-break {
+	background: linear-gradient(135deg, #06b6d4 0%, #2563eb 100%);
+}
+.card { border-radius: 12px; transition: transform 0.2s ease, box-shadow 0.2s ease; }
+.card:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0,0,0,0.1) !important; }
+.loading-pulse { animation: pulse 2s infinite; }
+@keyframes pulse { 0% { opacity: 1; } 50% { opacity: .5; } 100% { opacity: 1; } }
+.badge-dir { font-family: 'Courier New', monospace; font-weight: 700; }
+</style>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let currentResults = [];
+let sortDirection = {};
+
+function getConfig() {
+	const indexFilter = document.getElementById('indexFilter').value;
+	const stockLimit = parseInt(document.getElementById('stockLimit').value) || 50;
+	const breakPreference = document.getElementById('breakPreference').value;
+	const openCondBreakout = document.getElementById('openCondBreakout').value;
+	const openCondBreakdown = document.getElementById('openCondBreakdown').value;
+	const tolerance = parseFloat(document.getElementById('tolerance').value) || 0.01;
+	const openVsPrevClose = document.getElementById('openVsPrevClose').value;
+	return {
+		index_filter: indexFilter,
+		stock_limit: stockLimit,
+		break_preference: breakPreference,
+		breakout_open_condition: openCondBreakout,
+		breakdown_open_condition: openCondBreakdown,
+		open_vs_prev_close: openVsPrevClose,
+		tolerance: tolerance
+	};
+}
+
+async function runFirst15Scanner() {
+	const cfg = getConfig();
+	updateIndexName();
+	showLoading(true);
+	try {
+		const res = await fetch('/api/first15_break_scanner', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify(cfg)
+		});
+		const data = await res.json();
+		if (!res.ok || data.status !== 'success') throw new Error(data.error || 'Scan failed');
+		currentResults = data.results || [];
+		document.getElementById('matchesFound').textContent = currentResults.length;
+		document.getElementById('stocksScanned').textContent = cfg.stock_limit;
+		renderResults();
+	} catch (err) {
+		console.error(err);
+		currentResults = [];
+		renderResults();
+	} finally {
+		showLoading(false);
+	}
+}
+
+function updateIndexName() {
+	const map = {
+		'nifty50': 'Nifty 50',
+		'nifty100': 'Nifty 100',
+		'banknifty': 'Bank Nifty',
+		'auto': 'Auto Sector',
+		'it': 'IT Sector',
+		'pharma': 'Pharma Sector',
+		'fmcg': 'FMCG Sector',
+		'metal': 'Metal Sector',
+		'all': 'All NSE Stocks'
+	};
+	document.getElementById('selectedIndexName').textContent = map[document.getElementById('indexFilter').value] || 'Selected';
+}
+
+function showLoading(isLoading) {
+	document.getElementById('loadingState').style.display = isLoading ? 'block' : 'none';
+	document.getElementById('noResultsState').style.display = isLoading ? 'none' : (currentResults.length ? 'none' : 'block');
+	document.getElementById('resultsTable').style.display = currentResults.length && !isLoading ? 'block' : 'none';
+}
+
+function renderResults() {
+	const tbody = document.getElementById('resultsTableBody');
+	if (!currentResults.length) {
+		document.getElementById('resultsTable').style.display = 'none';
+		document.getElementById('noResultsState').style.display = 'block';
+		tbody.innerHTML = '';
+		return;
+	}
+	document.getElementById('resultsTable').style.display = 'block';
+	document.getElementById('noResultsState').style.display = 'none';
+	tbody.innerHTML = '';
+	currentResults.forEach(r => {
+		const row = document.createElement('tr');
+		const isUp = r.direction === 'BREAKOUT';
+		row.innerHTML = `
+			<td>
+				<div class="fw-bold">${r.company_name}</div>
+				<div class="small text-muted">${r.symbol}</div>
+			</td>
+			<td class="text-end">₹${Number(r.current_price || 0).toFixed(2)}</td>
+			<td class="text-end">${Number(r.first15_high).toFixed(2)}</td>
+			<td class="text-end">${Number(r.first15_low).toFixed(2)}</td>
+			<td class="text-end">${Number(r.prev_day_high).toFixed(2)}</td>
+			<td class="text-end">${Number(r.prev_day_low).toFixed(2)}</td>
+			<td class="text-end">${Number(r.today_open).toFixed(2)}</td>
+			<td class="text-end">${Number(r.last_close).toFixed(2)}</td>
+			<td class="text-center">
+				<span class="badge ${isUp ? 'bg-success' : 'bg-danger'} badge-dir">${r.direction}</span>
+			</td>
+		`;
+		tbody.appendChild(row);
+	});
+}
+
+function sortResults(column) {
+	if (!currentResults.length) return;
+	sortDirection[column] = sortDirection[column] === 'asc' ? 'desc' : 'asc';
+	currentResults.sort((a, b) => {
+		let A = a[column], B = b[column];
+		if (A < B) return sortDirection[column] === 'asc' ? -1 : 1;
+		if (A > B) return sortDirection[column] === 'asc' ? 1 : -1;
+		return 0;
+	});
+	renderResults();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+	updateIndexName();
+});
+</script>
+{% endblock %}
+
+

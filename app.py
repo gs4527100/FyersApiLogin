@@ -166,6 +166,13 @@ def volume_screener():
         return redirect(url_for('login'))
     return render_template('volume_screener.html')
 
+@app.route('/first15-break-scanner')
+def first15_break_scanner_page():
+    """Page for First 15-minute High/Low Breakout/Breakdown scanner"""
+    if 'access_token' not in session:
+        return redirect(url_for('login'))
+    return render_template('first15_break_scanner.html')
+
 @app.route('/stock-list')
 def stock_list():
     """Stock list page with volume data"""
@@ -859,6 +866,194 @@ def api_stock_volume_list():
         error_details = traceback.format_exc()
         print("ERROR: Stock volume list failed:")
         print(error_details)
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/first15_break_scanner', methods=['POST'])
+def api_first15_break_scanner():
+    """API endpoint to find symbols breaking first 15-minute candle high/low with close confirmation"""
+    if 'access_token' not in session:
+        return jsonify({'error': 'Not authenticated'}), 401
+
+    try:
+        fyers = get_fyers_client()
+
+        req = request.get_json() or {}
+        index_filter = req.get('index_filter', 'nifty50')
+        stock_limit = int(req.get('stock_limit', 50))
+        break_preference = req.get('break_preference', 'all')  # 'all' | 'breakout' | 'breakdown'
+        breakout_open_condition = req.get('breakout_open_condition', 'equals_prev_high')  # 'equals_prev_high' | 'ge_prev_high' | 'none'
+        breakdown_open_condition = req.get('down_open_condition', None) or req.get('breakdown_open_condition', 'lt_prev_low')  # 'lt_prev_low' | 'le_prev_low' | 'equals_prev_low' | 'none'
+        tol = float(req.get('tolerance', 0.01))
+
+        symbols = get_filtered_stock_symbols(index_filter) or []
+        if stock_limit > 0:
+            symbols = symbols[:stock_limit]
+
+        from datetime import datetime
+        import time as time_mod
+
+        now = datetime.now()
+        today_midnight = datetime(now.year, now.month, now.day, 0, 0, 0)
+        session_start = datetime(now.year, now.month, now.day, 9, 15, 0)
+        range_from_ts = int(today_midnight.timestamp())
+        range_to_ts = int(now.timestamp())
+        session_start_ts = int(session_start.timestamp())
+
+        results = []
+
+        for symbol in symbols:
+            try:
+                hist_req = {
+                    "symbol": symbol,
+                    "resolution": "15",
+                    "date_format": "0",
+                    "range_from": str(range_from_ts),
+                    "range_to": str(range_to_ts),
+                    "cont_flag": "1"
+                }
+                hist_res = fyers.history(hist_req)
+
+                if not hist_res or hist_res.get('s') != 'ok' or hist_res.get('code') != 200 or 'candles' not in hist_res:
+                    continue
+
+                candles = hist_res['candles']
+                if not candles:
+                    continue
+
+                todays_candles = [c for c in candles if c and isinstance(c, list) and len(c) >= 6 and int(c[0]) >= range_from_ts]
+                if not todays_candles:
+                    continue
+
+                first_candle = None
+                for c in todays_candles:
+                    if int(c[0]) >= session_start_ts:
+                        first_candle = c
+                        break
+                if first_candle is None:
+                    first_candle = todays_candles[0]
+
+                first_high = float(first_candle[2])
+                first_low = float(first_candle[3])
+
+                last_candle = todays_candles[-1]
+                last_close = float(last_candle[4])
+
+                # Get previous day's high/low and today's open from daily data
+                prev_high = None
+                prev_low = None
+                today_open = float(first_candle[1])  # fallback to first 15m open
+                try:
+                    # Pull last few daily candles to safely get prev day around weekends/holidays
+                    daily_req = {
+                        "symbol": symbol,
+                        "resolution": "D",
+                        "date_format": "0",
+                        "range_from": str(int((now - timedelta(days=10)).timestamp())),
+                        "range_to": str(range_to_ts),
+                        "cont_flag": "1"
+                    }
+                    daily_res = fyers.history(daily_req)
+                    if daily_res and daily_res.get('s') == 'ok' and daily_res.get('code') == 200 and 'candles' in daily_res:
+                        d_candles = daily_res['candles']
+                        if d_candles:
+                            # Identify today's candle if present
+                            todays_daily = None
+                            for dc in reversed(d_candles):
+                                if int(dc[0]) >= range_from_ts:
+                                    todays_daily = dc
+                                    break
+                            if todays_daily:
+                                today_open = float(todays_daily[1])
+                                # prev day is the candle immediately before today's
+                                idx_today = d_candles.index(todays_daily)
+                                if idx_today - 1 >= 0:
+                                    prev_c = d_candles[idx_today - 1]
+                                    prev_high = float(prev_c[2])
+                                    prev_low = float(prev_c[3])
+                            else:
+                                # Market not started yet or API not returned today's D candle; take last as prev day
+                                prev_c = d_candles[-1]
+                                prev_high = float(prev_c[2])
+                                prev_low = float(prev_c[3])
+                                # keep today_open from first 15m
+                except Exception:
+                    pass
+
+                # If we couldn't fetch previous day levels, skip symbol since condition cannot be evaluated
+                if prev_high is None or prev_low is None:
+                    continue
+
+                direction = None
+                if last_close >= first_high:
+                    direction = 'BREAKOUT'
+                elif last_close <= first_low:
+                    direction = 'BREAKDOWN'
+                else:
+                    continue
+
+                # Filter by desired direction
+                if break_preference == 'breakout' and direction != 'BREAKOUT':
+                    continue
+                if break_preference == 'breakdown' and direction != 'BREAKDOWN':
+                    continue
+
+                # Additional condition on open vs previous day's levels (user-configurable)
+                if direction == 'BREAKOUT':
+                    if breakout_open_condition == 'equals_prev_high':
+                        if abs(today_open - prev_high) > tol:
+                            continue
+                    elif breakout_open_condition == 'ge_prev_high':
+                        if not (today_open >= prev_high - tol):
+                            continue
+                    elif breakout_open_condition == 'none':
+                        pass
+                elif direction == 'BREAKDOWN':
+                    if breakdown_open_condition == 'lt_prev_low':
+                        if not (today_open < prev_low - tol):
+                            continue
+                    elif breakdown_open_condition == 'le_prev_low':
+                        if not (today_open <= prev_low + tol):
+                            continue
+                    elif breakdown_open_condition == 'equals_prev_low':
+                        if abs(today_open - prev_low) > tol:
+                            continue
+                    elif breakdown_open_condition == 'none':
+                        pass
+
+                current_price = last_close
+                try:
+                    q = fyers.quotes({"symbols": symbol})
+                    if q and 'd' in q and len(q['d']) > 0 and 'v' in q['d'][0] and 'lp' in q['d'][0]['v']:
+                        current_price = float(q['d'][0]['v']['lp'])
+                except Exception:
+                    pass
+
+                results.append({
+                    "symbol": symbol,
+                    "company_name": symbol.replace('NSE:', '').replace('-EQ', ''),
+                    "first15_high": round(first_high, 2),
+                    "first15_low": round(first_low, 2),
+                    "prev_day_high": round(prev_high, 2),
+                    "prev_day_low": round(prev_low, 2),
+                    "today_open": round(today_open, 2),
+                    "last_close": round(last_close, 2),
+                    "current_price": round(current_price, 2),
+                    "direction": direction
+                })
+
+                time_mod.sleep(0.05)
+
+            except Exception:
+                continue
+
+        return jsonify({
+            "status": "success",
+            "count": len(results),
+            "index_filter": index_filter,
+            "results": results
+        })
+
+    except Exception as e:
         return jsonify({'error': str(e)}), 500
 
 @app.route('/logout')
